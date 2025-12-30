@@ -1,0 +1,11 @@
+[package]
+name = "auth-app"
+version = "0.3.0"
+edition = "2021"
+authors = ["Your Name"]
+description = "GUI authentication app for Linux (Debian 12)"
+license = "MIT"
+
+[dependencies]
+iced = { version = "0.12", features = ["wgpu"] }
+bcrypt = "0.16"

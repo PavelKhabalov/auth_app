@@ -18,12 +18,15 @@
 
 ## ⚙️ Настройка
 chmod +x scripts/config.sh
+
 ./scripts/config.sh
 
 ## ⚙️ Сборка
 chmod +x scripts/build.sh
+
 ./scripts/build.sh
 
 ## ⚙️ Запуск
 chmod +x scripts/run.sh
+
 ./scripts/run.sh

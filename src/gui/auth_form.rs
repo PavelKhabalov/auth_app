@@ -6,7 +6,7 @@ use iced::{
     },
     Application, Command, Element, Theme,
 };
-use bcrypt::verify;
+use auth_app::auth_core::{AuthCore, AuthOutcome, AuthPage};
 use bcrypt::{hash, DEFAULT_COST};
 use std::collections::HashMap;
 
@@ -19,20 +19,11 @@ pub enum Message {
     GoBack, // для возврата на форму
 }
 
-#[derive(Debug, Clone, PartialEq)]
-enum Page {
-    Login,
-    Success,
-}
-
 pub struct AuthForm {
-    page: Page,
     login: String,
     password: String,
     auth_result: Option<String>,
-    attempts: u32,
-    max_attempts: u32,
-    users: HashMap<String, String>,
+    core: AuthCore,
 }
 
 impl AuthForm {
@@ -43,26 +34,11 @@ impl AuthForm {
         users.insert("user".to_string(), hash("12345", DEFAULT_COST).unwrap());
 
         Self {
-            page: Page::Login,
             login: String::new(),
             password: String::new(),
             auth_result: None,
-            attempts: 0,
-            max_attempts: 3,
-            users,
+            core: AuthCore::new(users, 3),
         }
-    }
-
-    fn authenticate(&self) -> bool {
-        if let Some(stored_hash) = self.users.get(&self.login) {
-            verify(&self.password, stored_hash).unwrap_or(false)
-        } else {
-            false
-        }
-    }
-
-    fn user_exists(&self) -> bool {
-        self.users.contains_key(&self.login)
     }
 }
 
@@ -77,15 +53,15 @@ impl Application for AuthForm {
     }
 
     fn title(&self) -> String {
-        match self.page {
-            Page::Login => String::from("Аутентификация — Debian 12"),
-            Page::Success => String::from("Добро пожаловать!"),
+        match self.core.page() {
+            AuthPage::Login => String::from("Аутентификация — Debian 12"),
+            AuthPage::Success => String::from("Добро пожаловать!"),
         }
     }
 
     fn update(&mut self, message: Message) -> Command<Self::Message> {
-        match self.page {
-            Page::Login => match message {
+        match self.core.page() {
+            AuthPage::Login => match message {
                 Message::LoginChanged(login) => {
                     self.login = login;
                     self.auth_result = None;
@@ -95,25 +71,13 @@ impl Application for AuthForm {
                     self.auth_result = None;
                 }
                 Message::Authenticate => {
-                    if self.attempts >= self.max_attempts {
-                        self.auth_result = Some("🔒 Доступ заблокирован: превышено число попыток.".to_string());
-                        return Command::none();
-                    }
-
-                    if self.authenticate() {
-                        self.page = Page::Success; // ✅ Переход на страницу успеха
-                    } else {
-                        self.attempts += 1;
-                        let mut msg = "❌ Неверный логин или пароль.".to_string();
-                        if self.user_exists() {
-                            msg.push_str("\n⚠️ Пользователь существует, но пароль неверен.");
-                        } else {
-                            msg.push_str("\n❓ Пользователь не найден.");
+                    match self.core.try_login(&self.login, &self.password) {
+                        AuthOutcome::Success => {
+                            self.auth_result = None;
                         }
-                        if self.attempts < self.max_attempts {
-                            msg.push_str(&format!("\nОсталось попыток: {}", self.max_attempts - self.attempts));
+                        AuthOutcome::Failure(msg) | AuthOutcome::LockedOut(msg) => {
+                            self.auth_result = Some(msg);
                         }
-                        self.auth_result = Some(msg);
                     }
                 }
                 Message::Reset => {
@@ -125,9 +89,9 @@ impl Application for AuthForm {
                     // Игнорируется на странице входа
                 }
             },
-            Page::Success => match message {
+            AuthPage::Success => match message {
                 Message::GoBack => {
-                    self.page = Page::Login;
+                    self.core.set_page(AuthPage::Login);
                     self.login.clear();
                     self.password.clear();
                     self.auth_result = None;
@@ -139,9 +103,9 @@ impl Application for AuthForm {
         Command::none()
     }
 
-    fn view(&self) -> Element<Message> {
-        match self.page {
-            Page::Login => {
+    fn view(&self) -> Element<'_, Message> {
+        match self.core.page() {
+            AuthPage::Login => {
                 let login_input = text_input("Логин", &self.login)
                     .on_input(Message::LoginChanged)
                     .padding(10)
@@ -185,7 +149,7 @@ impl Application for AuthForm {
                     .center_y()
                     .into()
             }
-            Page::Success => {
+            AuthPage::Success => {
                 let success_text = text("✅ Вход успешен!\nДобро пожаловать в систему.")
                     .size(20)
                     .width(iced::Length::Fill)

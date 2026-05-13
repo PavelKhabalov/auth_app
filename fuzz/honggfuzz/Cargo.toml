@@ -1,0 +1,11 @@
+[package]
+name = "auth-app-honggfuzz"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+honggfuzz = "0.5"
+auth-app = { path = "../.." }
+
+[workspace]

@@ -1,2 +1,17 @@
 *.lock
 build/
+
+# Rust build output
+/target/
+
+# Fuzz harness local build tree
+/fuzz/target/
+/fuzz/honggfuzz/hfuzz_target/
+
+# Fuzzing run artifacts (regenerate via ./scripts/fuzz/run.sh)
+/docs/fuzz/appendix/crashes/
+/docs/fuzz/appendix/logs/
+
+# Local IDE / planning (not repository deliverables; e.g. report prep plans)
+.cursor/
+**/.cursor/
